@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Review Summarizer</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --surface-muted: #f0f2f5;
+      --text: #111827;
+      --text-muted: #4b5563;
+      --border: #e5e7eb;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-text: #ffffff;
+      --green: #15803d;
+      --green-bg: #dcfce7;
+      --green-border: #bbf7d0;
+      --red: #b91c1c;
+      --red-bg: #fee2e2;
+      --red-border: #fecaca;
+      --amber: #b45309;
+      --amber-bg: #fef3c7;
+      --amber-border: #fde68a;
+      --star: #f59e0b;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+      --radius: 12px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b0f17;
+        --surface: #131a26;
+        --surface-muted: #1b2434;
+        --text: #f3f4f6;
+        --text-muted: #9ca3af;
+        --border: #263145;
+        --accent: #3b82f6;
+        --accent-hover: #60a5fa;
+        --accent-text: #ffffff;
+        --green: #4ade80;
+        --green-bg: rgba(34, 197, 94, 0.14);
+        --green-border: rgba(74, 222, 128, 0.3);
+        --red: #f87171;
+        --red-bg: rgba(239, 68, 68, 0.14);
+        --red-border: rgba(248, 113, 113, 0.3);
+        --amber: #fbbf24;
+        --amber-bg: rgba(245, 158, 11, 0.14);
+        --amber-border: rgba(251, 191, 36, 0.3);
+        --star: #fbbf24;
+        --shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 2rem 1rem 3rem;
+    }
+
+    header {
+      margin-bottom: 1.5rem;
+    }
+
+    h1 {
+      margin: 0 0 0.35rem;
+      font-size: 1.85rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.98rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      box-shadow: var(--shadow);
+      margin-bottom: 1rem;
+    }
+
+    .search-form {
+      display: flex;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
+
+    .url-input {
+      flex: 1 1 280px;
+      min-width: 0;
+      padding: 0.75rem 0.9rem;
+      font-size: 0.95rem;
+      color: var(--text);
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .url-input:focus {
+      border-color: var(--accent);
+    }
+
+    .analyze-btn {
+      padding: 0.75rem 1.35rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--accent-text);
+      background: var(--accent);
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, opacity 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .analyze-btn:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .analyze-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .status-box {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 1rem 1.25rem;
+      border-radius: var(--radius);
+      margin-bottom: 1rem;
+      font-size: 0.95rem;
+    }
+
+    .loading-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      box-shadow: var(--shadow);
+    }
+
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2.5px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .error-box {
+      background: var(--red-bg);
+      border: 1px solid var(--red-border);
+      color: var(--red);
+      font-weight: 500;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .place-name {
+      margin: 0 0 0.25rem;
+      font-size: 1.35rem;
+      font-weight: 700;
+    }
+
+    .place-address {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.94rem;
+    }
+
+    .place-link {
+      display: inline-block;
+      margin-top: 0.55rem;
+      color: var(--accent);
+      font-size: 0.88rem;
+      font-weight: 500;
+      text-decoration: none;
+    }
+
+    .place-link:hover {
+      text-decoration: underline;
+    }
+
+    .rating-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .rating-main {
+      display: flex;
+      align-items: baseline;
+      gap: 0.5rem;
+    }
+
+    .rating-score {
+      font-size: 2.4rem;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+
+    .rating-star {
+      font-size: 1.85rem;
+      color: var(--star);
+      line-height: 1;
+    }
+
+    .rating-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+      color: var(--text-muted);
+      font-size: 0.92rem;
+    }
+
+    .sentiment-header {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 0.65rem;
+      flex-wrap: wrap;
+    }
+
+    .sentiment-label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .sentiment-pill {
+      display: inline-block;
+      padding: 0.25rem 0.7rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+
+    .sentiment-very_positive,
+    .sentiment-positive {
+      color: var(--green);
+      background: var(--green-bg);
+      border-color: var(--green-border);
+    }
+
+    .sentiment-mixed {
+      color: var(--amber);
+      background: var(--amber-bg);
+      border-color: var(--amber-border);
+    }
+
+    .sentiment-negative,
+    .sentiment-very_negative {
+      color: var(--red);
+      background: var(--red-bg);
+      border-color: var(--red-border);
+    }
+
+    .sentiment-rationale {
+      margin: 0;
+      font-size: 0.95rem;
+      color: var(--text);
+    }
+
+    .themes-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1rem;
+    }
+
+    .section-heading {
+      margin: 0 0 0.85rem;
+      font-size: 1.08rem;
+      font-weight: 700;
+    }
+
+    .heading-positives {
+      color: var(--green);
+    }
+
+    .heading-complaints {
+      color: var(--red);
+    }
+
+    .theme-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .theme-item {
+      padding: 0.8rem 0.9rem;
+      border-radius: 8px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+    }
+
+    .theme-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.3rem;
+      flex-wrap: wrap;
+    }
+
+    .theme-title {
+      font-weight: 600;
+      font-size: 0.96rem;
+    }
+
+    .mention-badge {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 0.12rem 0.5rem;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .theme-detail {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    .empty-note {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      font-style: italic;
+    }
+
+    .footnote {
+      margin: 1rem 0 0;
+      text-align: center;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    @media (max-width: 520px) {
+      main {
+        padding: 1.25rem 0.85rem 2.5rem;
+      }
+
+      .analyze-btn {
+        width: 100%;
+      }
+
+      .rating-score {
+        font-size: 2rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Review Summarizer</h1>
+      <p class="subtitle">Paste a Google Maps business link to inspect its rating, sentiment, main positives, and complaints.</p>
+    </header>
+
+    <section class="card" aria-label="Google Maps link input">
+      <form id="analyze-form" class="search-form" novalidate>
+        <input
+          id="url-input"
+          class="url-input"
+          type="url"
+          name="url"
+          placeholder="https://www.google.com/maps/place/... or https://maps.app.goo.gl/..."
+          aria-label="Google Maps URL"
+          required
+        />
+        <button id="analyze-btn" class="analyze-btn" type="submit">Analyze</button>
+      </form>
+    </section>
+
+    <div id="loading-box" class="status-box loading-box hidden" role="status" aria-live="polite">
+      <div class="spinner" aria-hidden="true"></div>
+      <span id="loading-text">Resolving place and summarizing reviews...</span>
+    </div>
+
+    <div id="error-box" class="status-box error-box hidden" role="alert">
+      <span id="error-text"></span>
+    </div>
+
+    <section id="results" class="hidden" aria-live="polite">
+      <article class="card">
+        <h2 id="place-name" class="place-name"></h2>
+        <p id="place-address" class="place-address"></p>
+        <a id="place-link" class="place-link hidden" target="_blank" rel="noopener noreferrer">View on Google Maps</a>
+      </article>
+
+      <article class="card">
+        <div class="rating-row">
+          <div class="rating-main">
+            <span id="overall-rating" class="rating-score"></span>
+            <span class="rating-star" aria-hidden="true">&#9733;</span>
+          </div>
+          <div class="rating-meta">
+            <span id="total-reviews"></span>
+            <span id="sample-average"></span>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="sentiment-header">
+          <span class="sentiment-label">Overall sentiment</span>
+          <span id="sentiment-pill" class="sentiment-pill"></span>
+        </div>
+        <p id="sentiment-rationale" class="sentiment-rationale"></p>
+      </article>
+
+      <div class="themes-grid">
+        <article class="card">
+          <h3 class="section-heading heading-positives">Main positives</h3>
+          <ul id="positives-list" class="theme-list"></ul>
+          <p id="positives-empty" class="empty-note hidden">No positives identified in this sample.</p>
+        </article>
+
+        <article class="card">
+          <h3 class="section-heading heading-complaints">Main complaints</h3>
+          <ul id="complaints-list" class="theme-list"></ul>
+          <p id="complaints-empty" class="empty-note hidden">No complaints identified in this sample.</p>
+        </article>
+      </div>
+
+      <p class="footnote">Google's Places API returns at most 5 reviews per place, so themes reflect that sample.</p>
+    </section>
+  </main>
+
+  <script>
+    const form = document.getElementById('analyze-form');
+    const urlInput = document.getElementById('url-input');
+    const analyzeBtn = document.getElementById('analyze-btn');
+    const loadingBox = document.getElementById('loading-box');
+    const errorBox = document.getElementById('error-box');
+    const errorText = document.getElementById('error-text');
+    const resultsSection = document.getElementById('results');
+
+    const placeNameEl = document.getElementById('place-name');
+    const placeAddressEl = document.getElementById('place-address');
+    const placeLinkEl = document.getElementById('place-link');
+    const overallRatingEl = document.getElementById('overall-rating');
+    const totalReviewsEl = document.getElementById('total-reviews');
+    const sampleAverageEl = document.getElementById('sample-average');
+    const sentimentPillEl = document.getElementById('sentiment-pill');
+    const sentimentRationaleEl = document.getElementById('sentiment-rationale');
+    const positivesListEl = document.getElementById('positives-list');
+    const positivesEmptyEl = document.getElementById('positives-empty');
+    const complaintsListEl = document.getElementById('complaints-list');
+    const complaintsEmptyEl = document.getElementById('complaints-empty');
+
+    const SENTIMENT_LABELS = {
+      very_positive: 'Very positive',
+      positive: 'Positive',
+      mixed: 'Mixed',
+      negative: 'Negative',
+      very_negative: 'Very negative',
+    };
+
+    function setLoading(isLoading) {
+      analyzeBtn.disabled = isLoading;
+      analyzeBtn.textContent = isLoading ? 'Analyzing...' : 'Analyze';
+      loadingBox.classList.toggle('hidden', !isLoading);
+    }
+
+    function showError(message) {
+      errorText.textContent = message;
+      errorBox.classList.remove('hidden');
+      resultsSection.classList.add('hidden');
+    }
+
+    function clearError() {
+      errorText.textContent = '';
+      errorBox.classList.add('hidden');
+    }
+
+    function clearChildren(node) {
+      while (node.firstChild) {
+        node.removeChild(node.firstChild);
+      }
+    }
+
+    function isSafeHttpUrl(value) {
+      if (typeof value !== 'string' || !value.trim()) {
+        return false;
+      }
+      try {
+        const parsed = new URL(value);
+        return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+      } catch {
+        return false;
+      }
+    }
+
+    function renderThemeList(listEl, emptyEl, items) {
+      clearChildren(listEl);
+
+      if (!Array.isArray(items) || items.length === 0) {
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+
+      for (const item of items) {
+        const li = document.createElement('li');
+        li.className = 'theme-item';
+
+        const top = document.createElement('div');
+        top.className = 'theme-top';
+
+        const title = document.createElement('span');
+        title.className = 'theme-title';
+        title.textContent = item.theme || 'Theme';
+
+        const count = Number(item.mentions) || 0;
+        const badge = document.createElement('span');
+        badge.className = 'mention-badge';
+        badge.textContent = count === 1 ? '1 mention' : count + ' mentions';
+
+        const detail = document.createElement('p');
+        detail.className = 'theme-detail';
+        detail.textContent = item.detail || '';
+
+        top.appendChild(title);
+        top.appendChild(badge);
+        li.appendChild(top);
+        li.appendChild(detail);
+        listEl.appendChild(li);
+      }
+    }
+
+    function renderResults(data) {
+      const place = data.place || {};
+      const rating = data.rating || {};
+
+      placeNameEl.textContent = place.name || 'Unknown Business';
+      placeAddressEl.textContent = place.address || 'Address unavailable';
+
+      if (isSafeHttpUrl(place.maps_url)) {
+        placeLinkEl.href = place.maps_url;
+        placeLinkEl.classList.remove('hidden');
+      } else {
+        placeLinkEl.removeAttribute('href');
+        placeLinkEl.classList.add('hidden');
+      }
+
+      overallRatingEl.textContent =
+        typeof rating.overall === 'number' ? rating.overall.toFixed(1) : 'N/A';
+
+      const totalCount =
+        typeof rating.total_reviews === 'number'
+          ? rating.total_reviews.toLocaleString()
+          : '0';
+      totalReviewsEl.textContent = totalCount + ' total reviews on Google';
+
+      const sampleSize = typeof rating.sample_size === 'number' ? rating.sample_size : 0;
+      if (typeof rating.sample_average === 'number' && sampleSize > 0) {
+        sampleAverageEl.textContent =
+          'Sample average: ' +
+          rating.sample_average.toFixed(2) +
+          ' (' +
+          sampleSize +
+          (sampleSize === 1 ? ' review)' : ' reviews)');
+      } else {
+        sampleAverageEl.textContent = 'Sample average: N/A (0 reviews)';
+      }
+
+      const sentimentKey = SENTIMENT_LABELS[data.sentiment] ? data.sentiment : 'mixed';
+      sentimentPillEl.className = 'sentiment-pill sentiment-' + sentimentKey;
+      sentimentPillEl.textContent = SENTIMENT_LABELS[sentimentKey];
+      sentimentRationaleEl.textContent = data.sentiment_rationale || '';
+
+      renderThemeList(positivesListEl, positivesEmptyEl, data.positives);
+      renderThemeList(complaintsListEl, complaintsEmptyEl, data.complaints);
+
+      resultsSection.classList.remove('hidden');
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearError();
+
+      const url = urlInput.value.trim();
+      if (!url) {
+        showError('Please paste a Google Maps business link.');
+        return;
+      }
+
+      setLoading(true);
+      resultsSection.classList.add('hidden');
+
+      try {
+        const response = await fetch('/api/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url }),
+        });
+
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(payload.error || 'Request failed (' + response.status + ').');
+        }
+
+        renderResults(payload);
+      } catch (err) {
+        showError(err.message || 'Something went wrong while analyzing the link.');
+      } finally {
+        setLoading(false);
+      }
+    });
+  </script>
+</body>
+</html>
